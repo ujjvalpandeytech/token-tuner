@@ -4,6 +4,17 @@ import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Plus, Trash2, Cpu, Save } from "lucide-react";
 import { createWorkload, type Workload } from "../types/workload";
 import { providers } from "../data/modelCatalog";
+import ResultsDashboard from "../components/ResultsDashboard";
+
+import { pricingCatalog } from "../data/pricingCatalog";
+import { modelTiers } from "../data/modelTiers";
+
+import { calculateTotalCost } from "../services/costEngine";
+import { recommendModels } from "../services/recommendationEngine";
+import { calculateMeterlineDiscount } from "../services/meterlineDiscount";
+
+import type { ModelRecommendation } from "../services/recommendationEngine";
+import type { CostBreakdown } from "../services/costEngine";
 
 const STORAGE_KEY = "tokentuner-workloads";
 
@@ -39,6 +50,13 @@ function WorkloadAnalyzer() {
   });
 
   const [errors, setErrors] = useState<string[]>([]);
+  const [analysisResults, setAnalysisResults] = useState<{
+    currentMonthlyCost: number;
+    optimizedMonthlyCost: number;
+    meterlineMonthlyCost: number;
+    recommendations: ModelRecommendation[];
+    breakdown: CostBreakdown[];
+  } | null>(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(workloads));
@@ -165,8 +183,69 @@ function WorkloadAnalyzer() {
   const handleContinue = () => {
     if (!validateWorkloads()) return;
 
-    // to the cost calculation API.
-    alert("Workload data validated successfully!");
+    try {
+      // 1. Calculate current monthly spending.
+      const currentSummary = calculateTotalCost(workloads, pricingCatalog);
+
+      // 2. Find eligible alternatives for each workload.
+      const allRecommendations: ModelRecommendation[] = [];
+
+      let optimizedMonthlyCost = 0;
+
+      for (const workload of workloads) {
+        const currentWorkloadCost = currentSummary.breakdown.find(
+          (item) => item.workloadId === workload.id,
+        );
+
+        if (!currentWorkloadCost) {
+          throw new Error(`Cost calculation missing for ${workload.name}.`);
+        }
+
+        const alternatives = recommendModels(
+          workload,
+          pricingCatalog,
+          modelTiers,
+          3,
+        );
+
+        allRecommendations.push(...alternatives);
+
+        // Keep current model if no cheaper eligible model exists.
+        const cheapestAlternative = alternatives[0];
+
+        optimizedMonthlyCost += cheapestAlternative
+          ? Math.min(
+              currentWorkloadCost.monthlyCost,
+              cheapestAlternative.monthlyCost,
+            )
+          : currentWorkloadCost.monthlyCost;
+      }
+
+      // 3. Apply Meterline's illustrative 20% discount.
+      const meterline = calculateMeterlineDiscount(optimizedMonthlyCost, 20);
+
+      // 4. Save results for dashboard rendering.
+      setAnalysisResults({
+        currentMonthlyCost: currentSummary.totalMonthlyCost,
+        optimizedMonthlyCost,
+        meterlineMonthlyCost: meterline.discountedMonthlyCost,
+        recommendations: allRecommendations
+          .sort((a, b) => a.monthlyCost - b.monthlyCost)
+          .slice(0, 3),
+        breakdown: currentSummary.breakdown,
+      });
+
+      window.scrollTo({
+        top: document.body.scrollHeight,
+        behavior: "smooth",
+      });
+    } catch (error) {
+      setErrors([
+        error instanceof Error
+          ? error.message
+          : "Unable to calculate workload costs.",
+      ]);
+    }
   };
 
   return (
@@ -460,6 +539,16 @@ function WorkloadAnalyzer() {
             <ArrowRight size={18} />
           </button>
         </div>
+
+        {analysisResults && (
+          <ResultsDashboard
+            currentMonthlyCost={analysisResults.currentMonthlyCost}
+            optimizedMonthlyCost={analysisResults.optimizedMonthlyCost}
+            meterlineMonthlyCost={analysisResults.meterlineMonthlyCost}
+            recommendations={analysisResults.recommendations}
+            breakdown={analysisResults.breakdown}
+          />
+        )}
       </div>
     </main>
   );

@@ -1,0 +1,340 @@
+
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+import {
+  TrendingDown,
+  Wallet,
+  PiggyBank,
+  ArrowRight,
+  Sparkles,
+} from "lucide-react";
+
+import type { ModelRecommendation } from "../services/recommendationEngine";
+import type { CostBreakdown } from "../services/costEngine";
+
+interface ResultsDashboardProps {
+  currentMonthlyCost: number;
+  optimizedMonthlyCost: number;
+  meterlineMonthlyCost: number;
+  recommendations: ModelRecommendation[];
+  breakdown: CostBreakdown[];
+}
+
+const money = (value: number) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 2,
+  }).format(value);
+
+export default function ResultsDashboard({
+  currentMonthlyCost,
+  optimizedMonthlyCost,
+  meterlineMonthlyCost,
+  recommendations,
+  breakdown,
+}: ResultsDashboardProps) {
+  const monthlySavings =
+    currentMonthlyCost - optimizedMonthlyCost;
+
+  const annualSavings = monthlySavings * 12;
+
+  const savingsPercentage =
+    currentMonthlyCost > 0
+      ? (monthlySavings / currentMonthlyCost) * 100
+      : 0;
+
+  const meterlineSavings =
+    optimizedMonthlyCost - meterlineMonthlyCost;
+
+  const totalSavingsWithMeterline =
+    currentMonthlyCost - meterlineMonthlyCost;
+
+  const chartData = [
+    {
+      name: "Current spend",
+      amount: currentMonthlyCost,
+    },
+    {
+      name: "Optimized spend",
+      amount: optimizedMonthlyCost,
+    },
+    {
+      name: "With Meterline",
+      amount: meterlineMonthlyCost,
+    },
+  ];
+
+  return (
+    <main className="mt-12 space-y-8 text-white">
+      <div>
+        <div className="flex items-center gap-2 text-sm font-semibold text-[#43D6B5]">
+          <Sparkles size={17} />
+          ANALYSIS RESULTS
+        </div>
+
+        <h2 className="mt-3 text-3xl font-bold sm:text-4xl">
+          Your AI cost optimization report
+        </h2>
+
+        <p className="mt-3 text-slate-400">
+          Compare your current spending with potential
+          model optimization and Meterline savings.
+        </p>
+      </div>
+
+      {/* Main metrics */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <MetricCard
+          title="Current monthly spend"
+          value={money(currentMonthlyCost)}
+          icon={<Wallet size={20} />}
+        />
+
+        <MetricCard
+          title="Optimized monthly spend"
+          value={money(optimizedMonthlyCost)}
+          icon={<TrendingDown size={20} />}
+        />
+
+        <MetricCard
+          title="Potential monthly savings"
+          value={money(monthlySavings)}
+          icon={<PiggyBank size={20} />}
+          highlight
+        />
+      </div>
+
+      {/* Savings summary */}
+      <section className="rounded-2xl border border-[#43D6B5]/30 bg-[#43D6B5]/5 p-6 sm:p-8">
+        <p className="text-sm font-medium text-[#43D6B5]">
+          ESTIMATED ANNUAL SAVINGS
+        </p>
+
+        <h3 className="mt-3 text-4xl font-bold sm:text-5xl">
+          {money(annualSavings)}
+        </h3>
+
+        <p className="mt-3 text-sm text-slate-300">
+          {savingsPercentage.toFixed(1)}% potential reduction
+          through model and workload optimization.
+        </p>
+      </section>
+
+      {/* Cost comparison chart */}
+      <section className="rounded-2xl border border-white/10 bg-[#101F2C] p-5 sm:p-7">
+        <h3 className="text-xl font-semibold">
+          Monthly cost comparison
+        </h3>
+
+        <p className="mt-2 text-sm text-slate-400">
+          Illustrates current, optimized and Meterline pricing.
+        </p>
+
+        <div className="mt-6 h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={chartData}
+              margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="#263746"
+              />
+
+              <XAxis
+                dataKey="name"
+                stroke="#94A3B8"
+                tick={{ fontSize: 11 }}
+              />
+
+              <YAxis
+                stroke="#94A3B8"
+                tick={{ fontSize: 11 }}
+              />
+
+              <Tooltip
+                formatter={(value) => money(Number(value))}
+                contentStyle={{
+                  backgroundColor: "#101F2C",
+                  border: "1px solid #334155",
+                  borderRadius: "12px",
+                }}
+              />
+
+              <Bar
+                dataKey="amount"
+                fill="#43D6B5"
+                radius={[6, 6, 0, 0]}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      {/* Meterline offer */}
+      <section className="rounded-2xl border border-[#43D6B5]/30 bg-[#101F2C] p-6 sm:p-8">
+        <div className="flex items-center gap-2 text-[#43D6B5]">
+          <Sparkles size={19} />
+          <span className="font-semibold">
+            METERLINE OPTIMIZATION
+          </span>
+        </div>
+
+        <h3 className="mt-4 text-2xl font-bold">
+          Save more with Meterline
+        </h3>
+
+        <p className="mt-3 text-slate-400">
+          Illustrative 20% discount applied to eligible
+          optimized API spend.
+        </p>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div>
+            <p className="text-sm text-slate-400">
+              Additional monthly discount
+            </p>
+            <p className="mt-2 text-2xl font-bold text-[#43D6B5]">
+              {money(meterlineSavings)}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-sm text-slate-400">
+              Total monthly spend with Meterline
+            </p>
+            <p className="mt-2 text-2xl font-bold">
+              {money(meterlineMonthlyCost)}
+            </p>
+          </div>
+        </div>
+
+        <p className="mt-5 text-sm text-slate-400">
+          Total monthly savings including Meterline:
+          {" "}{money(totalSavingsWithMeterline)}
+        </p>
+      </section>
+
+      {/* Model recommendations */}
+      <section>
+        <h3 className="text-xl font-semibold">
+          Recommended alternative models
+        </h3>
+
+        <div className="mt-5 space-y-4">
+          {recommendations.length === 0 ? (
+            <div className="rounded-xl border border-white/10 bg-[#101F2C] p-6 text-slate-400">
+              No cheaper eligible alternatives were found
+              for this workload.
+            </div>
+          ) : (
+            recommendations.slice(0, 3).map((item) => (
+              <div
+                key={`${item.provider}-${item.modelId}`}
+                className="rounded-xl border border-white/10 bg-[#101F2C] p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">
+                      {item.modelId}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-400">
+                      {item.provider} · {item.qualityTier}
+                    </p>
+                  </div>
+
+                  <p className="font-semibold text-[#43D6B5]">
+                    {money(item.monthlyCost)}/mo
+                  </p>
+                </div>
+
+                <p className="mt-3 text-sm text-slate-400">
+                  {item.rationale}
+                </p>
+
+                <p className="mt-3 text-sm text-[#43D6B5]">
+                  Potential savings: {money(item.monthlySavings)}
+                  {" "}({item.savingsPercentage.toFixed(1)}%)
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      {/* Workload breakdown */}
+      <section>
+        <h3 className="text-xl font-semibold">
+          Workload cost breakdown
+        </h3>
+
+        <div className="mt-5 space-y-3">
+          {breakdown.map((item) => (
+            <div
+              key={item.workloadId}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101F2C] p-5"
+            >
+              <div>
+                <p className="font-semibold">
+                  {item.workloadName}
+                </p>
+                <p className="mt-1 text-sm text-slate-400">
+                  {item.provider} · {item.model}
+                </p>
+              </div>
+
+              <p className="font-semibold">
+                {money(item.monthlyCost)}/mo
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <p className="text-xs leading-6 text-slate-500">
+        Estimates are based on the supplied workload and configured
+        pricing data. Actual costs may vary with provider pricing,
+        model availability, usage patterns and eligibility.
+      </p>
+    </main>
+  );
+}
+
+function MetricCard({
+  title,
+  value,
+  icon,
+  highlight = false,
+}: {
+  title: string;
+  value: string;
+  icon: React.ReactNode;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={`rounded-2xl border p-5 ${
+        highlight
+          ? "border-[#43D6B5]/40 bg-[#43D6B5]/5"
+          : "border-white/10 bg-[#101F2C]"
+      }`}
+    >
+      <div className="flex items-center justify-between text-slate-400">
+        <span className="text-sm">{title}</span>
+        {icon}
+      </div>
+
+      <p className="mt-5 text-2xl font-bold sm:text-3xl">
+        {value}
+      </p>
+    </div>
+  );
+}
