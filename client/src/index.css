@@ -1,4 +1,13 @@
+
 @import "tailwindcss";
+
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 
 * {
   box-sizing: border-box;
@@ -11,7 +20,43 @@ html {
 body {
   margin: 0;
   min-width: 320px;
-  font-family: Inter, system-ui, sans-serif;
-  background: #f8fafc;
-  color: #0f172a;
+  background: #08131e;
+  color: #ffffff;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  text-decoration: none;
+}
+
+
+.field-input {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: #162937;
+  color: #ffffff;
+  padding: 11px 13px;
+  outline: none;
+  font-size: 14px;
+  transition: border-color 0.2s ease;
+}
+
+.field-input:focus {
+  border-color: #43d6b5;
+  box-shadow: 0 0 0 2px rgba(67, 214, 181, 0.1);
+}
+
+.field-input:disabled {
+  cursor: not-allowed;
+}
+
+.field-input option {
+  background: #162937;
+  color: #ffffff;
 }
