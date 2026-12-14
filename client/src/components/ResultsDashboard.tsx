@@ -1,4 +1,5 @@
-
+import type { ReactNode } from "react";
+import { Percent, Database, Layers } from "lucide-react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -41,21 +42,55 @@ export default function ResultsDashboard({
   recommendations,
   breakdown,
 }: ResultsDashboardProps) {
-  const monthlySavings =
-    currentMonthlyCost - optimizedMonthlyCost;
+  const monthlySavings = currentMonthlyCost - optimizedMonthlyCost;
 
   const annualSavings = monthlySavings * 12;
 
   const savingsPercentage =
-    currentMonthlyCost > 0
-      ? (monthlySavings / currentMonthlyCost) * 100
-      : 0;
+    currentMonthlyCost > 0 ? (monthlySavings / currentMonthlyCost) * 100 : 0;
 
-  const meterlineSavings =
-    optimizedMonthlyCost - meterlineMonthlyCost;
+  const meterlineSavings = optimizedMonthlyCost - meterlineMonthlyCost;
 
-  const totalSavingsWithMeterline =
-    currentMonthlyCost - meterlineMonthlyCost;
+  const totalSavingsWithMeterline = currentMonthlyCost - meterlineMonthlyCost;
+
+  const totalCacheSavings = breakdown.reduce(
+    (total, item) => total + item.cacheSavings,
+    0,
+  );
+
+  const totalBatchSavings = breakdown.reduce(
+    (total, item) => total + item.batchSavings,
+    0,
+  );
+
+  // Current vs optimized difference represents the
+  // additional savings from switching models.
+  const modelSwitchingSavings = Math.max(
+    0,
+    currentMonthlyCost - optimizedMonthlyCost,
+  );
+
+  const savingsLevers = [
+    {
+      name: "Model switching",
+      amount: modelSwitchingSavings,
+    },
+    {
+      name: "Prompt caching",
+      amount: totalCacheSavings,
+    },
+    {
+      name: "Batch processing",
+      amount: totalBatchSavings,
+    },
+    {
+      name: "Meterline discount",
+      amount: Math.max(0, meterlineSavings),
+    },
+  ];
+
+  const hasHighSavings = totalSavingsWithMeterline >= 1000;
+  const hasLowSavings = currentMonthlyCost < 50;
 
   const chartData = [
     {
@@ -85,8 +120,8 @@ export default function ResultsDashboard({
         </h2>
 
         <p className="mt-3 text-slate-400">
-          Compare your current spending with potential
-          model optimization and Meterline savings.
+          Compare your current spending with potential model optimization and
+          Meterline savings.
         </p>
       </div>
 
@@ -123,16 +158,14 @@ export default function ResultsDashboard({
         </h3>
 
         <p className="mt-3 text-sm text-slate-300">
-          {savingsPercentage.toFixed(1)}% potential reduction
-          through model and workload optimization.
+          {savingsPercentage.toFixed(1)}% potential reduction through model and
+          workload optimization.
         </p>
       </section>
 
       {/* Cost comparison chart */}
       <section className="rounded-2xl border border-white/10 bg-[#101F2C] p-5 sm:p-7">
-        <h3 className="text-xl font-semibold">
-          Monthly cost comparison
-        </h3>
+        <h3 className="text-xl font-semibold">Monthly cost comparison</h3>
 
         <p className="mt-2 text-sm text-slate-400">
           Illustrates current, optimized and Meterline pricing.
@@ -144,21 +177,11 @@ export default function ResultsDashboard({
               data={chartData}
               margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
             >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="#263746"
-              />
+              <CartesianGrid strokeDasharray="3 3" stroke="#263746" />
 
-              <XAxis
-                dataKey="name"
-                stroke="#94A3B8"
-                tick={{ fontSize: 11 }}
-              />
+              <XAxis dataKey="name" stroke="#94A3B8" tick={{ fontSize: 11 }} />
 
-              <YAxis
-                stroke="#94A3B8"
-                tick={{ fontSize: 11 }}
-              />
+              <YAxis stroke="#94A3B8" tick={{ fontSize: 11 }} />
 
               <Tooltip
                 formatter={(value) => money(Number(value))}
@@ -169,13 +192,48 @@ export default function ResultsDashboard({
                 }}
               />
 
-              <Bar
-                dataKey="amount"
-                fill="#43D6B5"
-                radius={[6, 6, 0, 0]}
-              />
+              <Bar dataKey="amount" fill="#43D6B5" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
+        </div>
+      </section>
+
+      {/* Savings contribution chart */}
+      <section className="rounded-2xl border border-white/10 bg-[#101F2C] p-5 sm:p-7">
+        <h3 className="text-xl font-semibold">Where your savings come from</h3>
+
+        <p className="mt-2 text-sm text-slate-400">
+          Estimated contribution from each optimization strategy. Model
+          switching is calculated separately from caching and batching.
+        </p>
+
+        <div className="mt-6 space-y-5">
+          {savingsLevers.map((lever) => (
+            <div key={lever.name}>
+              <div className="mb-2 flex justify-between gap-3 text-sm">
+                <span className="text-slate-300">{lever.name}</span>
+                <span className="font-semibold text-[#43D6B5]">
+                  {money(lever.amount)}
+                </span>
+              </div>
+
+              <div className="h-3 overflow-hidden rounded-full bg-slate-700">
+                <div
+                  className="h-full rounded-full bg-[#43D6B5]"
+                  style={{
+                    width: `${
+                      totalSavingsWithMeterline > 0
+                        ? Math.min(
+                            100,
+                            (lever.amount / totalSavingsWithMeterline) * 100,
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -183,18 +241,13 @@ export default function ResultsDashboard({
       <section className="rounded-2xl border border-[#43D6B5]/30 bg-[#101F2C] p-6 sm:p-8">
         <div className="flex items-center gap-2 text-[#43D6B5]">
           <Sparkles size={19} />
-          <span className="font-semibold">
-            METERLINE OPTIMIZATION
-          </span>
+          <span className="font-semibold">METERLINE OPTIMIZATION</span>
         </div>
 
-        <h3 className="mt-4 text-2xl font-bold">
-          Save more with Meterline
-        </h3>
+        <h3 className="mt-4 text-2xl font-bold">Save more with Meterline</h3>
 
         <p className="mt-3 text-slate-400">
-          Illustrative 20% discount applied to eligible
-          optimized API spend.
+          Illustrative 20% discount applied to eligible optimized API spend.
         </p>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -218,10 +271,36 @@ export default function ResultsDashboard({
         </div>
 
         <p className="mt-5 text-sm text-slate-400">
-          Total monthly savings including Meterline:
-          {" "}{money(totalSavingsWithMeterline)}
+          Total monthly savings including Meterline:{" "}
+          {money(totalSavingsWithMeterline)}
         </p>
       </section>
+
+      {/* Savings-based messaging */}
+      {hasHighSavings ? (
+        <section className="rounded-2xl border border-[#43D6B5]/40 bg-[#43D6B5]/5 p-6">
+          <p className="text-sm font-semibold text-[#43D6B5]">
+            HIGH SAVINGS OPPORTUNITY
+          </p>
+          <h3 className="mt-2 text-2xl font-bold">
+            Your workload could save over $1,000/month.
+          </h3>
+          <p className="mt-3 text-sm text-slate-300">
+            Explore Meterline to understand how these optimization opportunities
+            could work for your business.
+          </p>
+        </section>
+      ) : hasLowSavings ? (
+        <section className="rounded-2xl border border-white/10 bg-[#101F2C] p-6">
+          <h3 className="text-xl font-semibold">
+            Your current AI spend is already relatively low.
+          </h3>
+          <p className="mt-2 text-sm text-slate-400">
+            Large savings may not be available at your current usage. Monitor
+            pricing changes as your workload grows.
+          </p>
+        </section>
+      ) : null}
 
       {/* Model recommendations */}
       <section>
@@ -232,8 +311,7 @@ export default function ResultsDashboard({
         <div className="mt-5 space-y-4">
           {recommendations.length === 0 ? (
             <div className="rounded-xl border border-white/10 bg-[#101F2C] p-6 text-slate-400">
-              No cheaper eligible alternatives were found
-              for this workload.
+              No cheaper eligible alternatives were found for this workload.
             </div>
           ) : (
             recommendations.slice(0, 3).map((item) => (
@@ -243,9 +321,7 @@ export default function ResultsDashboard({
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-semibold">
-                      {item.modelId}
-                    </p>
+                    <p className="font-semibold">{item.modelId}</p>
                     <p className="mt-1 text-sm text-slate-400">
                       {item.provider} · {item.qualityTier}
                     </p>
@@ -256,13 +332,11 @@ export default function ResultsDashboard({
                   </p>
                 </div>
 
-                <p className="mt-3 text-sm text-slate-400">
-                  {item.rationale}
-                </p>
+                <p className="mt-3 text-sm text-slate-400">{item.rationale}</p>
 
                 <p className="mt-3 text-sm text-[#43D6B5]">
-                  Potential savings: {money(item.monthlySavings)}
-                  {" "}({item.savingsPercentage.toFixed(1)}%)
+                  Potential savings: {money(item.monthlySavings)} (
+                  {item.savingsPercentage.toFixed(1)}%)
                 </p>
               </div>
             ))
@@ -272,9 +346,7 @@ export default function ResultsDashboard({
 
       {/* Workload breakdown */}
       <section>
-        <h3 className="text-xl font-semibold">
-          Workload cost breakdown
-        </h3>
+        <h3 className="text-xl font-semibold">Workload cost breakdown</h3>
 
         <div className="mt-5 space-y-3">
           {breakdown.map((item) => (
@@ -283,26 +355,22 @@ export default function ResultsDashboard({
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101F2C] p-5"
             >
               <div>
-                <p className="font-semibold">
-                  {item.workloadName}
-                </p>
+                <p className="font-semibold">{item.workloadName}</p>
                 <p className="mt-1 text-sm text-slate-400">
                   {item.provider} · {item.model}
                 </p>
               </div>
 
-              <p className="font-semibold">
-                {money(item.monthlyCost)}/mo
-              </p>
+              <p className="font-semibold">{money(item.monthlyCost)}/mo</p>
             </div>
           ))}
         </div>
       </section>
 
       <p className="text-xs leading-6 text-slate-500">
-        Estimates are based on the supplied workload and configured
-        pricing data. Actual costs may vary with provider pricing,
-        model availability, usage patterns and eligibility.
+        Estimates are based on the supplied workload and configured pricing
+        data. Actual costs may vary with provider pricing, model availability,
+        usage patterns and eligibility.
       </p>
     </main>
   );
@@ -316,7 +384,7 @@ function MetricCard({
 }: {
   title: string;
   value: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   highlight?: boolean;
 }) {
   return (
@@ -332,9 +400,7 @@ function MetricCard({
         {icon}
       </div>
 
-      <p className="mt-5 text-2xl font-bold sm:text-3xl">
-        {value}
-      </p>
+      <p className="mt-5 text-2xl font-bold sm:text-3xl">{value}</p>
     </div>
   );
 }

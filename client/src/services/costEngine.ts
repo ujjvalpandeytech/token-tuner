@@ -7,9 +7,16 @@ export interface CostBreakdown {
   workloadName: string;
   provider: string;
   model: string;
+
+  totalInputTokens: number;
+  totalOutputTokens: number;
+
   standardInputCost: number;
   cachedInputCost: number;
+  cacheSavings: number;
   outputCost: number;
+
+  costBeforeBatch: number;
   batchSavings: number;
   monthlyCost: number;
 }
@@ -17,10 +24,54 @@ export interface CostBreakdown {
 export interface CostSummary {
   totalMonthlyCost: number;
   totalAnnualCost: number;
+  totalCacheSavings: number;
+  totalBatchSavings: number;
   breakdown: CostBreakdown[];
 }
 
 const PER_MILLION = 1_000_000;
+
+function validateWorkload(workload: Workload): void {
+  const nonNegativeFields = [
+    ["requestsPerMonth", workload.requestsPerMonth],
+    ["inputTokens", workload.inputTokens],
+    ["outputTokens", workload.outputTokens],
+  ] as const;
+
+  for (const [field, value] of nonNegativeFields) {
+    if (!Number.isFinite(value) || value < 0) {
+      throw new Error(
+        `Invalid ${field} for workload "${workload.name}".`
+      );
+    }
+  }
+
+  const percentageFields = [
+    ["cachedInputPercentage", workload.cachedInputPercentage],
+    ["batchEligiblePercentage", workload.batchEligiblePercentage],
+  ] as const;
+
+  for (const [field, value] of percentageFields) {
+    if (
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > 100
+    ) {
+      throw new Error(
+        `${field} must be between 0 and 100.`
+      );
+    }
+  }
+
+  if (
+    workload.requestsPerMonth === 0 ||
+    (workload.inputTokens === 0 && workload.outputTokens === 0)
+  ) {
+    throw new Error(
+      `Workload "${workload.name}" must have requests and tokens.`
+    );
+  }
+}
 
 function getPricing(
   provider: string,
@@ -39,13 +90,37 @@ function getPricing(
     );
   }
 
+  const prices = [
+    pricing.inputPerMillion,
+    pricing.outputPerMillion,
+  ];
+
   if (
-    !Number.isFinite(pricing.inputPerMillion) ||
-    !Number.isFinite(pricing.outputPerMillion) ||
-    pricing.inputPerMillion < 0 ||
-    pricing.outputPerMillion < 0
+    prices.some(
+      (price) => !Number.isFinite(price) || price < 0
+    )
   ) {
     throw new Error(`Invalid pricing for ${modelId}.`);
+  }
+
+  if (
+    pricing.cachedInputPerMillion !== undefined &&
+    (
+      !Number.isFinite(pricing.cachedInputPerMillion) ||
+      pricing.cachedInputPerMillion < 0
+    )
+  ) {
+    throw new Error(`Invalid cached-input pricing for ${modelId}.`);
+  }
+
+  const batchDiscount = pricing.batchDiscountPercent ?? 0;
+
+  if (
+    !Number.isFinite(batchDiscount) ||
+    batchDiscount < 0 ||
+    batchDiscount > 100
+  ) {
+    throw new Error(`Invalid batch discount for ${modelId}.`);
   }
 
   return pricing;
@@ -55,19 +130,26 @@ export function calculateWorkloadCost(
   workload: Workload,
   catalog: ModelPricing[]
 ): CostBreakdown {
+  validateWorkload(workload);
+
   const pricing = getPricing(
     workload.provider,
     workload.model,
     catalog
   );
 
-  const requests = workload.requestsPerMonth;
-
   const totalInputTokens =
-    requests * workload.inputTokens;
+    workload.requestsPerMonth * workload.inputTokens;
 
   const totalOutputTokens =
-    requests * workload.outputTokens;
+    workload.requestsPerMonth * workload.outputTokens;
+
+  if (
+    !Number.isFinite(totalInputTokens) ||
+    !Number.isFinite(totalOutputTokens)
+  ) {
+    throw new Error("Token volume exceeds supported calculation limits.");
+  }
 
   const cachedInputTokens =
     totalInputTokens *
@@ -92,22 +174,22 @@ export function calculateWorkloadCost(
     (totalOutputTokens / PER_MILLION) *
     pricing.outputPerMillion;
 
+  // Savings compared with processing all input tokens
+  // at the standard input-token rate.
+  const cacheSavings =
+    (cachedInputTokens / PER_MILLION) *
+    (pricing.inputPerMillion - cachedInputRate);
+
   const costBeforeBatch =
     standardInputCost +
     cachedInputCost +
     outputCost;
 
+  // Estimate batch savings only when the selected
+  // provider/model has an explicit batch discount.
   const batchDiscount =
     pricing.batchDiscountPercent ?? 0;
 
-  if (batchDiscount < 0 || batchDiscount > 100) {
-    throw new Error(
-      `Invalid batch discount for ${workload.model}.`
-    );
-  }
-
-  // Batch discount applies only to the declared
-  // batch-eligible share of requests.
   const batchSavings =
     costBeforeBatch *
     (workload.batchEligiblePercentage / 100) *
@@ -116,14 +198,35 @@ export function calculateWorkloadCost(
   const monthlyCost =
     costBeforeBatch - batchSavings;
 
+  const values = [
+    standardInputCost,
+    cachedInputCost,
+    cacheSavings,
+    outputCost,
+    costBeforeBatch,
+    batchSavings,
+    monthlyCost,
+  ];
+
+  if (values.some((value) => !Number.isFinite(value))) {
+    throw new Error("Cost calculation produced an invalid result.");
+  }
+
   return {
     workloadId: workload.id,
     workloadName: workload.name,
     provider: workload.provider,
     model: workload.model,
+
+    totalInputTokens,
+    totalOutputTokens,
+
     standardInputCost,
     cachedInputCost,
+    cacheSavings,
     outputCost,
+
+    costBeforeBatch,
     batchSavings,
     monthlyCost,
   };
@@ -142,9 +245,21 @@ export function calculateTotalCost(
     0
   );
 
+  const totalCacheSavings = breakdown.reduce(
+    (total, item) => total + item.cacheSavings,
+    0
+  );
+
+  const totalBatchSavings = breakdown.reduce(
+    (total, item) => total + item.batchSavings,
+    0
+  );
+
   return {
     totalMonthlyCost,
     totalAnnualCost: totalMonthlyCost * 12,
+    totalCacheSavings,
+    totalBatchSavings,
     breakdown,
   };
 }
