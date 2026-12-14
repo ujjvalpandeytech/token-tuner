@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import intakeRoutes from "./routes/intake.routes.js";
+import { checkDatabaseConnection } from "./services/database.service";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -26,6 +27,20 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/intake", intakeRoutes);
+app.get("/api/health/database", async (_req, res) => {
+  try {
+    const result = await checkDatabaseConnection();
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(503).json({
+      connected: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Database connection failed.",
+    });
+  }
+});
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
