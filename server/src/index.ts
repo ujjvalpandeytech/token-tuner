@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import intakeRoutes from "./routes/intake.routes.js";
+import reportRoutes from "./routes/report.routes";
 import { checkDatabaseConnection } from "./services/database.service";
 
 const app = express();
@@ -27,6 +28,8 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/intake", intakeRoutes);
+app.use("/api/reports", reportRoutes);
+
 app.get("/api/health/database", async (_req, res) => {
   try {
     const result = await checkDatabaseConnection();
