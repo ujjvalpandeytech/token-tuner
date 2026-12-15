@@ -24,6 +24,11 @@ export interface Workload {
   qualityRequirement: QualityRequirement;
   cachedInputPercentage: number;
   batchEligiblePercentage: number;
+
+  // Routing: percentage of requests sent to the selected cheaper model.
+  routingPercentage: number;
+  routingProvider: string;
+  routingModel: string;
 }
 
 export const createWorkload = (): Workload => ({
@@ -38,4 +43,7 @@ export const createWorkload = (): Workload => ({
   qualityRequirement: "good_enough",
   cachedInputPercentage: 0,
   batchEligiblePercentage: 0,
+  routingPercentage: 0,
+  routingProvider: "",
+  routingModel: "",
 });

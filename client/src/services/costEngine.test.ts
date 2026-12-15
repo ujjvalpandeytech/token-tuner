@@ -4,6 +4,7 @@ import {
   calculateWorkloadCost,
   calculateTotalCost,
 } from "./costEngine";
+
 import type { Workload } from "../types/workload";
 import type { ModelPricing } from "../data/pricingCatalog";
 
@@ -19,6 +20,11 @@ const testWorkload: Workload = {
   qualityRequirement: "good_enough",
   cachedInputPercentage: 20,
   batchEligiblePercentage: 10,
+
+  // Routing defaults
+  routingPercentage: 0,
+  routingProvider: "",
+  routingModel: "",
 };
 
 const testPricing: ModelPricing[] = [
@@ -36,65 +42,51 @@ const testPricing: ModelPricing[] = [
 ];
 
 describe("Cost Calculation Engine", () => {
-  it("calculates regular and cached input costs correctly", () => {
-    const result = calculateWorkloadCost(
-      testWorkload,
-      testPricing
-    );
+  it("calculates standard and cached input costs correctly", () => {
+    const result = calculateWorkloadCost(testWorkload, testPricing);
 
     expect(result.standardInputCost).toBeCloseTo(1600);
     expect(result.cachedInputCost).toBeCloseTo(100);
   });
 
   it("calculates output token cost correctly", () => {
-    const result = calculateWorkloadCost(
-      testWorkload,
-      testPricing
-    );
+    const result = calculateWorkloadCost(testWorkload, testPricing);
 
     expect(result.outputCost).toBeCloseTo(5000);
   });
 
-  it("applies batch discount only to eligible requests", () => {
-    const result = calculateWorkloadCost(
-      testWorkload,
-      testPricing
-    );
+  it("calculates cache savings correctly", () => {
+    const result = calculateWorkloadCost(testWorkload, testPricing);
 
-    // Pre-batch cost = 1600 + 100 + 5000 = 6700
-    // Eligible share = 10%; discount = 50%
-    // Savings = 6700 * 0.10 * 0.50 = 335
-    expect(result.batchSavings).toBeCloseTo(335);
+    expect(result.cacheSavings).toBeCloseTo(300);
   });
 
-  it("does not count caching and batch savings twice", () => {
-    const result = calculateWorkloadCost(
-      testWorkload,
-      testPricing
-    );
+  it("applies batch savings only to eligible standard input and output costs", () => {
+    const result = calculateWorkloadCost(testWorkload, testPricing);
 
-    // 6700 - 335 = 6365
-    expect(result.monthlyCost).toBeCloseTo(6365);
+    expect(result.batchSavings).toBeCloseTo(330);
   });
 
-  it("throws an error when model pricing is unavailable", () => {
-    expect(() =>
-      calculateWorkloadCost(testWorkload, [])
-    ).toThrow("Pricing unavailable");
+  it("does not double-count caching and batch savings", () => {
+    const result = calculateWorkloadCost(testWorkload, testPricing);
+
+    expect(result.costBeforeBatch).toBeCloseTo(6700);
+    expect(result.monthlyCost).toBeCloseTo(6370);
   });
 
-  it("calculates total monthly and annual costs", () => {
-    const result = calculateTotalCost(
-      [testWorkload, { ...testWorkload, id: "test-2" }],
-      testPricing
-    );
+  it("does not apply batch savings when no traffic is eligible", () => {
+    const workload = {
+      ...testWorkload,
+      batchEligiblePercentage: 0,
+    };
 
-    expect(result.totalMonthlyCost).toBeCloseTo(12730);
-    expect(result.totalAnnualCost).toBeCloseTo(152760);
-    expect(result.breakdown).toHaveLength(2);
+    const result = calculateWorkloadCost(workload, testPricing);
+
+    expect(result.batchSavings).toBe(0);
+    expect(result.monthlyCost).toBeCloseTo(6700);
   });
 
-  it("does not apply a batch discount when no discount is configured", () => {
+  it("does not apply batch savings when no discount is configured", () => {
     const pricingWithoutBatch: ModelPricing[] = [
       {
         ...testPricing[0],
@@ -109,5 +101,66 @@ describe("Cost Calculation Engine", () => {
 
     expect(result.batchSavings).toBe(0);
     expect(result.monthlyCost).toBeCloseTo(6700);
+  });
+
+  it("handles 100% cached input traffic", () => {
+    const workload = {
+      ...testWorkload,
+      cachedInputPercentage: 100,
+      batchEligiblePercentage: 0,
+    };
+
+    const result = calculateWorkloadCost(workload, testPricing);
+
+    expect(result.standardInputCost).toBe(0);
+    expect(result.cachedInputCost).toBeCloseTo(500);
+    expect(result.cacheSavings).toBeCloseTo(1500);
+    expect(result.monthlyCost).toBeCloseTo(5500);
+  });
+
+  it("calculates monthly and annual totals", () => {
+    const result = calculateTotalCost(
+      [
+        testWorkload,
+        { ...testWorkload, id: "test-2" },
+      ],
+      testPricing
+    );
+
+    expect(result.totalMonthlyCost).toBeCloseTo(12740);
+    expect(result.totalAnnualCost).toBeCloseTo(152880);
+    expect(result.totalCacheSavings).toBeCloseTo(600);
+    expect(result.totalBatchSavings).toBeCloseTo(660);
+    expect(result.breakdown).toHaveLength(2);
+  });
+
+  it("throws an error when model pricing is unavailable", () => {
+    expect(() =>
+      calculateWorkloadCost(testWorkload, [])
+    ).toThrow("Pricing unavailable");
+  });
+
+  it("rejects invalid caching percentages", () => {
+    expect(() =>
+      calculateWorkloadCost(
+        {
+          ...testWorkload,
+          cachedInputPercentage: 120,
+        },
+        testPricing
+      )
+    ).toThrow("cachedInputPercentage must be between 0 and 100.");
+  });
+
+  it("rejects negative input tokens", () => {
+    expect(() =>
+      calculateWorkloadCost(
+        {
+          ...testWorkload,
+          inputTokens: -1,
+        },
+        testPricing
+      )
+    ).toThrow("Invalid inputTokens");
   });
 });

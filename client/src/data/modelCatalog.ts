@@ -1,3 +1,4 @@
+
 export interface ModelOption {
   id: string;
   name: string;
@@ -25,7 +26,7 @@ export const providers: Provider[] = [
     name: "Anthropic",
     models: [
       { id: "claude-fable-5-2", name: "Claude Fable 5.2", tier: "flagship" },
-      { id: "claude-opus-5-5", name: "Claude Opus 5.5", tier: "mid-tier" },
+      { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", tier: "mid-tier" },
       { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", tier: "smallest" },
     ],
   },
@@ -44,7 +45,7 @@ export const providers: Provider[] = [
     models: [
       { id: "mistral-large-4", name: "Mistral Large 4", tier: "flagship" },
       { id: "mistral-small-4", name: "Mistral Small 4", tier: "mid-tier" },
-      {id: "ministral-3b-2512",name: "Ministral 3 (3B)",tier: "smallest",},
+      { id: "ministral-3b-2512", name: "Ministral 3 (3B)", tier: "smallest" },
     ],
   },
   {

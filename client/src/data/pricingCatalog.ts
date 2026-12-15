@@ -12,7 +12,7 @@ export interface ModelPricing {
 }
 
 export const pricingCatalog: ModelPricing[] = [
-  // OpenAI — standard pricing, USD per million tokens
+  // OpenAI — standard prices per million tokens
   {
     provider: "openai",
     modelId: "gpt-6.3-astra",
@@ -44,7 +44,7 @@ export const pricingCatalog: ModelPricing[] = [
     checkedAt: "2026-12-15",
   },
 
-  // Anthropic — standard pricing
+  // Anthropic — standard prices per million tokens
   {
     provider: "anthropic",
     modelId: "claude-fable-5-2",
@@ -52,17 +52,7 @@ export const pricingCatalog: ModelPricing[] = [
     outputPerMillion: 40,
     cachedInputPerMillion: 0.2,
     currency: "USD",
-    sourceUrl: "https://claude.com/platform/api",
-    checkedAt: "2026-12-15",
-  },
-  {
-    provider: "anthropic",
-    modelId: "claude-opus-5-5",
-    inputPerMillion: 4,
-    outputPerMillion: 20,
-    cachedInputPerMillion: 0.2,
-    currency: "USD",
-    sourceUrl: "https://claude.com/platform/api",
+    sourceUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
     checkedAt: "2026-12-15",
   },
   {
@@ -72,7 +62,7 @@ export const pricingCatalog: ModelPricing[] = [
     outputPerMillion: 10,
     cachedInputPerMillion: 0.1,
     currency: "USD",
-    sourceUrl: "https://claude.com/platform/api",
+    sourceUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
     checkedAt: "2026-12-15",
   },
   {
@@ -82,67 +72,11 @@ export const pricingCatalog: ModelPricing[] = [
     outputPerMillion: 0.5,
     cachedInputPerMillion: 0.01,
     currency: "USD",
-    sourceUrl: "https://claude.com/platform/api",
+    sourceUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
     checkedAt: "2026-12-15",
   },
 
-  // Mistral — standard pricing
-  {
-    provider: "mistral",
-    modelId: "mistral-large-4",
-    inputPerMillion: 0.7,
-    outputPerMillion: 2.1,
-    cachedInputPerMillion: 0.07,
-    currency: "USD",
-    sourceUrl: "https://docs.mistral.ai/inference/pricing",
-    checkedAt: "2026-12-15",
-  },
-  {
-    provider: "mistral",
-    modelId: "mistral-small-4",
-    inputPerMillion: 0.15,
-    outputPerMillion: 0.6,
-    cachedInputPerMillion: 0.015,
-    currency: "USD",
-    sourceUrl: "https://docs.mistral.ai/inference/pricing",
-    checkedAt: "2026-12-15",
-  },
-  {
-    provider: "mistral",
-    modelId: "ministral-3b-2512",
-    inputPerMillion: 0.1,
-    outputPerMillion: 0.1,
-    cachedInputPerMillion: 0.01,
-    currency: "USD",
-    sourceUrl: "https://docs.mistral.ai/models/ministral-3-3b-25-12",
-    checkedAt: "2026-12-15",
-  },
-
-  // DeepSeek — peak rates, USD per million tokens.
-  // Off-peak rates are lower. This catalog uses peak rates
-  // as a conservative estimate because request timing is not modeled.
-  {
-    provider: "deepseek",
-    modelId: "deepseek-v4-pro",
-    inputPerMillion: 1.32,
-    outputPerMillion: 3.96,
-    cachedInputPerMillion: 0.044,
-    currency: "USD",
-    sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing/",
-    checkedAt: "2026-12-15",
-  },
-  {
-    provider: "deepseek",
-    modelId: "deepseek-flash",
-    inputPerMillion: 0.3,
-    outputPerMillion: 1.2,
-    cachedInputPerMillion: 0.006,
-    currency: "USD",
-    sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing/",
-    checkedAt: "2026-12-15",
-  },
-
-  // Google Gemini — standard paid-tier prices per million tokens
+  // Google Gemini — standard paid-tier prices
   {
     provider: "google",
     modelId: "gemini-4-carbon",
@@ -174,12 +108,67 @@ export const pricingCatalog: ModelPricing[] = [
     checkedAt: "2026-12-15",
   },
 
-  // Groq — GPT-OSS standard prices per million tokens
+  // Mistral — standard prices per million tokens
+  {
+    provider: "mistral",
+    modelId: "mistral-large-4",
+    inputPerMillion: 0.7,
+    outputPerMillion: 2.1,
+    cachedInputPerMillion: 0.07,
+    currency: "USD",
+    sourceUrl: "https://docs.mistral.ai/inference/pricing",
+    checkedAt: "2026-12-15",
+  },
+  {
+    provider: "mistral",
+    modelId: "mistral-small-4",
+    inputPerMillion: 0.15,
+    outputPerMillion: 0.6,
+    cachedInputPerMillion: 0.015,
+    currency: "USD",
+    sourceUrl: "https://docs.mistral.ai/inference/pricing",
+    checkedAt: "2026-12-15",
+  },
+  {
+    provider: "mistral",
+    modelId: "ministral-3b-2512",
+    inputPerMillion: 0.1,
+    outputPerMillion: 0.1,
+    cachedInputPerMillion: 0.01,
+    currency: "USD",
+    sourceUrl: "https://docs.mistral.ai/inference/pricing",
+    checkedAt: "2026-12-15",
+  },
+
+  // DeepSeek — peak rates; off-peak prices are 50% lower
+  {
+    provider: "deepseek",
+    modelId: "deepseek-v4-pro",
+    inputPerMillion: 1.32,
+    outputPerMillion: 3.96,
+    cachedInputPerMillion: 0.044,
+    currency: "USD",
+    sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing/",
+    checkedAt: "2026-12-15",
+  },
+  {
+    provider: "deepseek",
+    modelId: "deepseek-flash",
+    inputPerMillion: 0.3,
+    outputPerMillion: 1.2,
+    cachedInputPerMillion: 0.006,
+    currency: "USD",
+    sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing/",
+    checkedAt: "2026-12-15",
+  },
+
+  // Groq — hosted open-weight GPT-OSS models
   {
     provider: "groq",
     modelId: "openai/gpt-oss-120b",
     inputPerMillion: 0.33,
     outputPerMillion: 0.71,
+    cachedInputPerMillion: 0.17,
     currency: "USD",
     sourceUrl: "https://console.groq.com/docs/model/openai/gpt-oss-120b",
     checkedAt: "2026-12-15",
@@ -189,6 +178,7 @@ export const pricingCatalog: ModelPricing[] = [
     modelId: "openai/gpt-oss-20b",
     inputPerMillion: 0.17,
     outputPerMillion: 0.36,
+    cachedInputPerMillion: 0.09,
     currency: "USD",
     sourceUrl: "https://console.groq.com/docs/model/openai/gpt-oss-20b",
     checkedAt: "2026-12-15",

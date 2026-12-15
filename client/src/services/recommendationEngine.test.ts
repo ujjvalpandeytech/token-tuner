@@ -6,54 +6,49 @@ import { modelTiers } from "../data/modelTiers";
 import { createWorkload } from "../types/workload";
 
 describe("Recommendation engine", () => {
-  it("returns no more than three recommendations", () => {
-    const workload = {
-      ...createWorkload(),
-      provider: "openai",
-      model: "gpt-6.3-astra",
-      qualityRequirement: "good_enough" as const,
-      taskType: "chat" as const,
-    };
+  const baseWorkload = {
+    ...createWorkload(),
+    name: "Support chatbot",
+    provider: "openai",
+    model: "gpt-6.3-astra",
+    requestsPerMonth: 100_000,
+    inputTokens: 1000,
+    outputTokens: 500,
+    cachedInputPercentage: 0,
+    batchEligiblePercentage: 0,
+    taskType: "chat" as const,
+    qualityRequirement: "good_enough" as const,
+  };
 
+  it("returns no more than three recommendations by default", () => {
     const results = recommendModels(
-      workload,
+      baseWorkload,
       pricingCatalog,
-      modelTiers,
-      3
+      modelTiers
     );
 
     expect(results.length).toBeLessThanOrEqual(3);
   });
 
   it("does not recommend the currently selected model", () => {
-    const workload = {
-      ...createWorkload(),
-      provider: "openai",
-      model: "gpt-6.3-astra",
-      taskType: "chat" as const,
-    };
-
     const results = recommendModels(
-      workload,
+      baseWorkload,
       pricingCatalog,
       modelTiers
     );
 
     expect(
-      results.some((item) => item.modelId === workload.model)
+      results.some(
+        (item) =>
+          item.provider === baseWorkload.provider &&
+          item.modelId === baseWorkload.model
+      )
     ).toBe(false);
   });
 
-  it("only returns cheaper alternatives", () => {
-    const workload = {
-      ...createWorkload(),
-      provider: "openai",
-      model: "gpt-6.3-astra",
-      taskType: "chat" as const,
-    };
-
+  it("only returns alternatives with positive estimated savings", () => {
     const results = recommendModels(
-      workload,
+      baseWorkload,
       pricingCatalog,
       modelTiers
     );
@@ -63,13 +58,10 @@ describe("Recommendation engine", () => {
     ).toBe(true);
   });
 
-  it("does not recommend basic models for frontier workloads", () => {
+  it("does not recommend lower quality tiers for frontier workloads", () => {
     const workload = {
-      ...createWorkload(),
-      provider: "openai",
-      model: "gpt-6.3-astra",
+      ...baseWorkload,
       qualityRequirement: "frontier" as const,
-      taskType: "chat" as const,
     };
 
     const results = recommendModels(
@@ -85,9 +77,7 @@ describe("Recommendation engine", () => {
 
   it("only recommends models supporting the requested task", () => {
     const workload = {
-      ...createWorkload(),
-      provider: "openai",
-      model: "gpt-6.3-astra",
+      ...baseWorkload,
       taskType: "agentic" as const,
     };
 
@@ -99,31 +89,71 @@ describe("Recommendation engine", () => {
 
     const validModels = modelTiers
       .filter((tier) => tier.supportedTasks.includes("agentic"))
-      .map((tier) => tier.modelId);
+      .map((tier) => `${tier.provider}/${tier.modelId}`);
 
     expect(
-      results.every((item) => validModels.includes(item.modelId))
+      results.every((item) =>
+        validModels.includes(`${item.provider}/${item.modelId}`)
+      )
     ).toBe(true);
   });
 
-  it("sorts recommendations from lowest to highest cost", () => {
-    const workload = {
-      ...createWorkload(),
-      provider: "openai",
-      model: "gpt-6.3-astra",
-      taskType: "chat" as const,
-    };
-
+  it("sorts recommendations from lowest to highest estimated cost", () => {
     const results = recommendModels(
-      workload,
+      baseWorkload,
       pricingCatalog,
       modelTiers
     );
 
-    for (let i = 1; i < results.length; i++) {
-      expect(results[i].monthlyCost).toBeGreaterThanOrEqual(
-        results[i - 1].monthlyCost
+    for (let index = 1; index < results.length; index++) {
+      expect(results[index].monthlyCost).toBeGreaterThanOrEqual(
+        results[index - 1].monthlyCost
       );
     }
+  });
+
+  it("includes a rationale for each recommendation", () => {
+    const results = recommendModels(
+      baseWorkload,
+      pricingCatalog,
+      modelTiers
+    );
+
+    expect(
+      results.every((item) => item.rationale.trim().length > 0)
+    ).toBe(true);
+  });
+
+  it("returns an empty list when the requested limit is zero", () => {
+    const results = recommendModels(
+      baseWorkload,
+      pricingCatalog,
+      modelTiers,
+      0
+    );
+
+    expect(results).toEqual([]);
+  });
+
+  it("rejects a negative recommendation limit", () => {
+    expect(() =>
+      recommendModels(
+        baseWorkload,
+        pricingCatalog,
+        modelTiers,
+        -1
+      )
+    ).toThrow("Recommendation limit must be a non-negative integer.");
+  });
+
+  it("respects a custom recommendation limit", () => {
+    const results = recommendModels(
+      baseWorkload,
+      pricingCatalog,
+      modelTiers,
+      1
+    );
+
+    expect(results.length).toBeLessThanOrEqual(1);
   });
 });

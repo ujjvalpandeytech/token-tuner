@@ -52,14 +52,8 @@ function validateWorkload(workload: Workload): void {
   ] as const;
 
   for (const [field, value] of percentageFields) {
-    if (
-      !Number.isFinite(value) ||
-      value < 0 ||
-      value > 100
-    ) {
-      throw new Error(
-        `${field} must be between 0 and 100.`
-      );
+    if (!Number.isFinite(value) || value < 0 || value > 100) {
+      throw new Error(`${field} must be between 0 and 100.`);
     }
   }
 
@@ -71,6 +65,10 @@ function validateWorkload(workload: Workload): void {
       `Workload "${workload.name}" must have requests and tokens.`
     );
   }
+
+  if (!workload.provider || !workload.model) {
+    throw new Error("Workload provider and model are required.");
+  }
 }
 
 function getPricing(
@@ -79,15 +77,11 @@ function getPricing(
   catalog: ModelPricing[]
 ): ModelPricing {
   const pricing = catalog.find(
-    (item) =>
-      item.provider === provider &&
-      item.modelId === modelId
+    (item) => item.provider === provider && item.modelId === modelId
   );
 
   if (!pricing) {
-    throw new Error(
-      `Pricing unavailable for ${provider}/${modelId}.`
-    );
+    throw new Error(`Pricing unavailable for ${provider}/${modelId}.`);
   }
 
   const prices = [
@@ -95,11 +89,7 @@ function getPricing(
     pricing.outputPerMillion,
   ];
 
-  if (
-    prices.some(
-      (price) => !Number.isFinite(price) || price < 0
-    )
-  ) {
+  if (prices.some((price) => !Number.isFinite(price) || price < 0)) {
     throw new Error(`Invalid pricing for ${modelId}.`);
   }
 
@@ -151,52 +141,51 @@ export function calculateWorkloadCost(
     throw new Error("Token volume exceeds supported calculation limits.");
   }
 
+  // Step 1: Split input tokens into regular and cached traffic.
   const cachedInputTokens =
-    totalInputTokens *
-    (workload.cachedInputPercentage / 100);
+    totalInputTokens * (workload.cachedInputPercentage / 100);
 
-  const regularInputTokens =
-    totalInputTokens - cachedInputTokens;
+  const regularInputTokens = totalInputTokens - cachedInputTokens;
 
+  // Step 2: Calculate standard and cached input costs.
   const standardInputCost =
-    (regularInputTokens / PER_MILLION) *
-    pricing.inputPerMillion;
+    (regularInputTokens / PER_MILLION) * pricing.inputPerMillion;
 
   const cachedInputRate =
-    pricing.cachedInputPerMillion ??
-    pricing.inputPerMillion;
+    pricing.cachedInputPerMillion ?? pricing.inputPerMillion;
 
   const cachedInputCost =
-    (cachedInputTokens / PER_MILLION) *
-    cachedInputRate;
+    (cachedInputTokens / PER_MILLION) * cachedInputRate;
 
+  // Step 3: Calculate output cost.
   const outputCost =
-    (totalOutputTokens / PER_MILLION) *
-    pricing.outputPerMillion;
+    (totalOutputTokens / PER_MILLION) * pricing.outputPerMillion;
 
-  // Savings compared with processing all input tokens
-  // at the standard input-token rate.
+  // Cache savings are calculated against the normal input rate.
   const cacheSavings =
     (cachedInputTokens / PER_MILLION) *
     (pricing.inputPerMillion - cachedInputRate);
 
+  // This is the cost after caching, but before batch discounts.
   const costBeforeBatch =
-    standardInputCost +
-    cachedInputCost +
-    outputCost;
+    standardInputCost + cachedInputCost + outputCost;
 
-  // Estimate batch savings only when the selected
-  // provider/model has an explicit batch discount.
+  // Step 4: Apply batch discount only to eligible standard input
+  // and output costs. Cached input is deliberately excluded so
+  // two discounts are not stacked on the same cached tokens.
+  const batchEligibleShare =
+    workload.batchEligiblePercentage / 100;
+
   const batchDiscount =
-    pricing.batchDiscountPercent ?? 0;
+    (pricing.batchDiscountPercent ?? 0) / 100;
 
-  const batchSavings =
-    costBeforeBatch *
-    (workload.batchEligiblePercentage / 100) *
-    (batchDiscount / 100);
+  const batchEligibleCost =
+    (standardInputCost + outputCost) * batchEligibleShare;
 
-  const monthlyCost =
-    costBeforeBatch - batchSavings;
+  const batchSavings = batchEligibleCost * batchDiscount;
+
+  // Step 5: Final monthly cost.
+  const monthlyCost = costBeforeBatch - batchSavings;
 
   const values = [
     standardInputCost,
@@ -204,11 +193,12 @@ export function calculateWorkloadCost(
     cacheSavings,
     outputCost,
     costBeforeBatch,
+    batchEligibleCost,
     batchSavings,
     monthlyCost,
   ];
 
-  if (values.some((value) => !Number.isFinite(value))) {
+  if (values.some((value) => !Number.isFinite(value) || value < 0)) {
     throw new Error("Cost calculation produced an invalid result.");
   }
 
@@ -254,6 +244,14 @@ export function calculateTotalCost(
     (total, item) => total + item.batchSavings,
     0
   );
+
+  if (
+    !Number.isFinite(totalMonthlyCost) ||
+    !Number.isFinite(totalCacheSavings) ||
+    !Number.isFinite(totalBatchSavings)
+  ) {
+    throw new Error("Total cost calculation exceeded supported limits.");
+  }
 
   return {
     totalMonthlyCost,

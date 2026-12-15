@@ -22,19 +22,8 @@ export interface ModelRecommendation {
   rationale: string;
 }
 
-export function recommendModels(
-  workload: Workload,
-  pricingCatalog: ModelPricing[],
-  modelTiers: ModelTier[],
-  limit = 3
-): ModelRecommendation[] {
-  const currentCost = calculateWorkloadCost(
-    workload,
-    pricingCatalog
-  ).monthlyCost;
-
-  const qualityRank: Record<
-  "basic" | "good_enough" | "frontier" | "cheapest",
+const QUALITY_RANK: Record<
+  "frontier" | "good_enough" | "cheapest" | "basic",
   number
 > = {
   cheapest: 1,
@@ -43,65 +32,114 @@ export function recommendModels(
   frontier: 3,
 };
 
-  const requiredRank = qualityRank[workload.qualityRequirement];
+function getTier(
+  provider: string,
+  modelId: string,
+  modelTiers: ModelTier[]
+): ModelTier | undefined {
+  return modelTiers.find(
+    (tier) =>
+      tier.provider === provider &&
+      tier.modelId === modelId
+  );
+}
 
-  const recommendations = pricingCatalog
-    .filter((pricing) => {
-      const tier = modelTiers.find(
+export function recommendModels(
+  workload: Workload,
+  pricingCatalog: ModelPricing[],
+  modelTiers: ModelTier[],
+  limit = 3
+): ModelRecommendation[] {
+  if (!Number.isInteger(limit) || limit < 0) {
+    throw new Error("Recommendation limit must be a non-negative integer.");
+  }
+
+  if (limit === 0) return [];
+
+  const currentTierRequirement =
+    QUALITY_RANK[workload.qualityRequirement];
+
+  if (currentTierRequirement === undefined) {
+    throw new Error("Unsupported workload quality requirement.");
+  }
+
+  const currentCost = calculateWorkloadCost(
+    workload,
+    pricingCatalog
+  ).monthlyCost;
+
+  const recommendations: ModelRecommendation[] = [];
+
+  for (const pricing of pricingCatalog) {
+    // Never recommend the model already selected.
+    if (
+      pricing.provider === workload.provider &&
+      pricing.modelId === workload.model
+    ) {
+      continue;
+    }
+
+    const tier = getTier(
+      pricing.provider,
+      pricing.modelId,
+      modelTiers
+    );
+
+    // Only consider models with a documented tier and task support.
+    if (!tier) continue;
+
+    if (!tier.supportedTasks.includes(workload.taskType)) {
+      continue;
+    }
+
+    if (QUALITY_RANK[tier.qualityTier] < currentTierRequirement) {
+      continue;
+    }
+
+    const alternativeWorkload: Workload = {
+      ...workload,
+      provider: pricing.provider,
+      model: pricing.modelId,
+    };
+
+    const alternativeCost = calculateWorkloadCost(
+      alternativeWorkload,
+      pricingCatalog
+    ).monthlyCost;
+
+    const monthlySavings = currentCost - alternativeCost;
+
+    // Only show alternatives that actually reduce the estimated cost.
+    if (monthlySavings <= 0) continue;
+
+    recommendations.push({
+      provider: pricing.provider,
+      modelId: pricing.modelId,
+      monthlyCost: alternativeCost,
+      monthlySavings,
+      savingsPercentage:
+        currentCost > 0
+          ? (monthlySavings / currentCost) * 100
+          : 0,
+      qualityTier: tier.qualityTier,
+      rationale: tier.rationale,
+    });
+  }
+
+  // Lowest estimated monthly cost first.
+  recommendations.sort(
+    (a, b) => a.monthlyCost - b.monthlyCost
+  );
+
+  // Remove duplicate provider/model combinations if present in catalog.
+  const uniqueRecommendations = recommendations.filter(
+    (recommendation, index, all) =>
+      all.findIndex(
         (item) =>
-          item.provider === pricing.provider &&
-          item.modelId === pricing.modelId
-      );
+          item.provider === recommendation.provider &&
+          item.modelId === recommendation.modelId
+      ) === index
+  );
 
-      if (!tier) return false;
-
-      if (qualityRank[tier.qualityTier] < requiredRank) {
-        return false;
-      }
-
-      if (!tier.supportedTasks.includes(workload.taskType)) {
-        return false;
-      }
-
-      // Do not recommend the current model as an alternative.
-      return !(
-        pricing.provider === workload.provider &&
-        pricing.modelId === workload.model
-      );
-    })
-    .map((pricing) => {
-      const alternativeWorkload: Workload = {
-        ...workload,
-        provider: pricing.provider,
-        model: pricing.modelId,
-      };
-
-      const cost = calculateWorkloadCost(
-        alternativeWorkload,
-        pricingCatalog
-      ).monthlyCost;
-
-      const tier = modelTiers.find(
-        (item) =>
-          item.provider === pricing.provider &&
-          item.modelId === pricing.modelId
-      )!;
-
-      return {
-        provider: pricing.provider,
-        modelId: pricing.modelId,
-        monthlyCost: cost,
-        monthlySavings: currentCost - cost,
-        savingsPercentage:
-          currentCost > 0
-            ? ((currentCost - cost) / currentCost) * 100
-            : 0,
-        qualityTier: tier.qualityTier,
-        rationale: tier.rationale,
-      };
-    })
-    .filter((item) => item.monthlySavings > 0)
-    .sort((a, b) => a.monthlyCost - b.monthlyCost);
-
-  return recommendations.slice(0, limit);
+  return uniqueRecommendations.slice(0, limit);
 }

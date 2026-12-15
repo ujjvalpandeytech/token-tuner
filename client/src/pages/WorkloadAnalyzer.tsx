@@ -160,30 +160,37 @@ function WorkloadAnalyzer() {
     return messages.length === 0;
   };
 
-  const handleAIConfirmation = (
-    extracted: Parameters<
-      React.ComponentProps<typeof AIIntake>["onConfirm"]
-    >[0],
-  ) => {
-    const converted: Workload[] = extracted.map((item) => ({
-      id: crypto.randomUUID(),
-      name: item.name,
-      provider: item.provider!,
-      model: item.model!,
-      requestsPerMonth: item.requestsPerMonth!,
-      inputTokens: item.inputTokens!,
-      outputTokens: item.outputTokens!,
-      taskType: item.taskType as Workload["taskType"],
-      qualityRequirement:
-        item.qualityRequirement as Workload["qualityRequirement"],
-      cachedInputPercentage: item.cachedInputPercentage!,
-      batchEligiblePercentage: item.batchEligiblePercentage!,
-    }));
+  
+const handleAIConfirmation = (
+  extracted: Parameters<
+    React.ComponentProps<typeof AIIntake>["onConfirm"]
+  >[0],
+) => {
+  const converted: Workload[] = extracted.map((item) => ({
+    id: crypto.randomUUID(),
+    name: item.name,
+    provider: item.provider!,
+    model: item.model!,
+    requestsPerMonth: item.requestsPerMonth!,
+    inputTokens: item.inputTokens!,
+    outputTokens: item.outputTokens!,
+    taskType: item.taskType as Workload["taskType"],
+    qualityRequirement:
+      item.qualityRequirement as Workload["qualityRequirement"],
+    cachedInputPercentage: item.cachedInputPercentage!,
+    batchEligiblePercentage: item.batchEligiblePercentage!,
 
-    setWorkloads(converted);
-    setErrors([]);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+    // Required routing defaults
+    routingPercentage: 0,
+    routingProvider: "",
+    routingModel: "",
+  }));
+
+  setWorkloads(converted);
+  setErrors([]);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
 
   const handleContinue = () => {
     if (!validateWorkloads()) return;
