@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Percent, Database, Layers } from "lucide-react";
+import { useState } from "react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -13,12 +13,12 @@ import {
   TrendingDown,
   Wallet,
   PiggyBank,
-  ArrowRight,
   Sparkles,
 } from "lucide-react";
 
 import type { ModelRecommendation } from "../services/recommendationEngine";
 import type { CostBreakdown } from "../services/costEngine";
+import { submitLead } from "../services/leadService";
 
 interface ResultsDashboardProps {
   currentMonthlyCost: number;
@@ -26,8 +26,8 @@ interface ResultsDashboardProps {
   meterlineMonthlyCost: number;
   recommendations: ModelRecommendation[];
   breakdown: CostBreakdown[];
+  publicReportId?: string;
 }
-
 const money = (value: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -35,13 +35,44 @@ const money = (value: number) =>
     maximumFractionDigits: 2,
   }).format(value);
 
-export default function ResultsDashboard({
-  currentMonthlyCost,
+export default function ResultsDashboard(
+  
+  { currentMonthlyCost,
   optimizedMonthlyCost,
   meterlineMonthlyCost,
   recommendations,
   breakdown,
+   publicReportId,
 }: ResultsDashboardProps) {
+const [email, setEmail] = useState("");
+const [leadLoading, setLeadLoading] = useState(false);
+const [leadMessage, setLeadMessage] = useState("");
+const [leadError, setLeadError] = useState("");
+
+
+const handleLeadSubmit = async (
+  event: React.FormEvent<HTMLFormElement>
+) => {
+  event.preventDefault();
+
+  setLeadLoading(true);
+  setLeadMessage("");
+  setLeadError("");
+
+  try {
+    const result = await submitLead(email, publicReportId);
+
+    setLeadMessage(result.message || "Email registered successfully.");
+    setEmail("");
+  } catch (error) {
+    console.error("Lead submission failed:", error);
+    setLeadError("Unable to submit your email. Please try again.");
+  } finally {
+    setLeadLoading(false);
+  }
+};
+
+
   const monthlySavings = currentMonthlyCost - optimizedMonthlyCost;
 
   const annualSavings = monthlySavings * 12;
@@ -57,6 +88,10 @@ export default function ResultsDashboard({
     (total, item) => total + item.cacheSavings,
     0,
   );
+
+
+
+
 
   const totalBatchSavings = breakdown.reduce(
     (total, item) => total + item.batchSavings,
@@ -162,6 +197,67 @@ export default function ResultsDashboard({
           workload optimization.
         </p>
       </section>
+
+
+<section className="rounded-2xl border border-white/10 bg-[#101F2C] p-6 sm:p-8">
+  <div className="flex items-center gap-2 text-[#43D6B5]">
+    <Sparkles size={18} />
+    <span className="text-sm font-semibold">
+      GET YOUR OPTIMIZATION UPDATES
+    </span>
+  </div>
+
+  <h3 className="mt-4 text-2xl font-bold">
+    Stay informed about AI pricing opportunities.
+  </h3>
+
+  <p className="mt-2 text-sm leading-6 text-slate-400">
+    Register your email to receive updates about your analysis
+    and potential AI cost-saving opportunities.
+  </p>
+
+  <form
+    onSubmit={handleLeadSubmit}
+    className="mt-6 flex flex-col gap-3 sm:flex-row"
+  >
+    <input
+      type="email"
+      required
+      maxLength={254}
+      value={email}
+      onChange={(event) => setEmail(event.target.value)}
+      placeholder="Enter your email address"
+      autoComplete="email"
+      className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#08131E] px-4 py-3 text-white outline-none focus:border-[#43D6B5]"
+    />
+
+    <button
+      type="submit"
+      disabled={leadLoading}
+      className="rounded-xl bg-[#43D6B5] px-6 py-3 font-semibold text-[#08131E] transition hover:bg-[#65E8CA] disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {leadLoading ? "Submitting..." : "Get updates"}
+    </button>
+  </form>
+
+  {leadMessage && (
+    <p role="status" className="mt-3 text-sm text-[#43D6B5]">
+      {leadMessage}
+    </p>
+  )}
+
+  {leadError && (
+    <p role="alert" className="mt-3 text-sm text-red-400">
+      {leadError}
+    </p>
+  )}
+
+  <p className="mt-4 text-xs text-slate-500">
+    Your email is stored separately from your public report.
+    You can request removal of your information.
+  </p>
+</section>
+
 
       {/* Cost comparison chart */}
       <section className="rounded-2xl border border-white/10 bg-[#101F2C] p-5 sm:p-7">

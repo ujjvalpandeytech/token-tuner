@@ -9,6 +9,28 @@ import {
   getPublicReport,
 } from "../services/report.service";
 
+function getPublicReportUrl(publicId: string): string {
+  const clientUrl = process.env.CLIENT_URL;
+
+  if (!clientUrl) {
+    throw new Error("CLIENT_URL is not configured.");
+  }
+
+  const baseUrl = new URL(clientUrl);
+
+  if (
+    process.env.NODE_ENV === "production" &&
+    baseUrl.protocol !== "https:"
+  ) {
+    throw new Error("Production CLIENT_URL must use HTTPS.");
+  }
+
+  return new URL(
+    `/report/${encodeURIComponent(publicId)}`,
+    baseUrl
+  ).toString();
+}
+
 export async function createReport(
   req: Request,
   res: Response
@@ -25,12 +47,13 @@ export async function createReport(
 
   try {
     const report = await saveReport(validation.data);
+    const shareUrl = getPublicReportUrl(report.public_id);
 
     return res.status(201).json({
       success: true,
       message: "Report saved successfully.",
       report,
-      shareUrl: `${process.env.CLIENT_URL}/report/${report.public_id}`,
+      shareUrl,
     });
   } catch (error) {
     console.error("Create report error:", error);
@@ -46,6 +69,8 @@ export async function fetchPublicReport(
   req: Request,
   res: Response
 ) {
+  res.setHeader("Cache-Control", "no-store");
+
   const validation = publicReportIdSchema.safeParse(
     req.params.publicId
   );

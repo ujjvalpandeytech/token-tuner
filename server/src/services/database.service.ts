@@ -1,5 +1,5 @@
 
-import { supabase } from "../config/supabse";
+import { supabase } from "../config/supabase";
 
 export async function checkDatabaseConnection() {
   const { error } = await supabase

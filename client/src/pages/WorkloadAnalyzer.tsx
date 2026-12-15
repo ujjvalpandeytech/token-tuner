@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import AIIntake from "../components/AIIntake";
-import type { ReactNode } from "react";
+import { saveReport } from "../services/reportService";
 import { ArrowLeft, ArrowRight, Plus, Trash2, Cpu, Save } from "lucide-react";
 import { createWorkload, type Workload } from "../types/workload";
 import { providers } from "../data/modelCatalog";
@@ -57,6 +57,11 @@ function WorkloadAnalyzer() {
     recommendations: ModelRecommendation[];
     breakdown: CostBreakdown[];
   } | null>(null);
+  const [isSavingReport, setIsSavingReport] = useState(false);
+  const [publicReportId, setPublicReportId] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
+  const [reportError, setReportError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(workloads));
@@ -245,6 +250,48 @@ function WorkloadAnalyzer() {
           ? error.message
           : "Unable to calculate workload costs.",
       ]);
+    }
+  };
+
+  const handleSaveReport = async () => {
+    if (!analysisResults) return;
+
+    setIsSavingReport(true);
+    setReportError("");
+    setShareUrl("");
+
+    try {
+      const response = await saveReport({
+        workloads: workloads.map((workload) => ({ ...workload })),
+        results: {
+          currentMonthlyCost: analysisResults.currentMonthlyCost,
+          optimizedMonthlyCost: analysisResults.optimizedMonthlyCost,
+          meterlineMonthlyCost: analysisResults.meterlineMonthlyCost,
+          recommendations: analysisResults.recommendations,
+          breakdown: analysisResults.breakdown,
+        },
+      });
+
+      setShareUrl(response.shareUrl);
+setPublicReportId(response.report.public_id);
+    } catch (error) {
+      console.error("Report saving failed:", error);
+      setReportError(
+        "Unable to save your report. Please check your connection and try again.",
+      );
+    } finally {
+      setIsSavingReport(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (!shareUrl) return;
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+    } catch {
+      setReportError("Unable to copy the link. Please copy it manually.");
     }
   };
 
@@ -541,13 +588,67 @@ function WorkloadAnalyzer() {
         </div>
 
         {analysisResults && (
-          <ResultsDashboard
-            currentMonthlyCost={analysisResults.currentMonthlyCost}
-            optimizedMonthlyCost={analysisResults.optimizedMonthlyCost}
-            meterlineMonthlyCost={analysisResults.meterlineMonthlyCost}
-            recommendations={analysisResults.recommendations}
-            breakdown={analysisResults.breakdown}
-          />
+          <>
+            <ResultsDashboard
+              currentMonthlyCost={analysisResults.currentMonthlyCost}
+              optimizedMonthlyCost={analysisResults.optimizedMonthlyCost}
+              meterlineMonthlyCost={analysisResults.meterlineMonthlyCost}
+              recommendations={analysisResults.recommendations}
+              breakdown={analysisResults.breakdown}
+              publicReportId={publicReportId || undefined}
+            />
+
+            <section className="mt-8 rounded-2xl border border-white/10 bg-[#101F2C] p-6">
+              <h2 className="text-xl font-semibold">
+                Save and share your analysis
+              </h2>
+
+              <p className="mt-2 text-sm text-slate-400">
+                Generate a public link to revisit and share your cost analysis.
+              </p>
+
+              {!shareUrl && (
+                <button
+                  type="button"
+                  onClick={handleSaveReport}
+                  disabled={isSavingReport}
+                  className="mt-5 rounded-xl bg-[#43D6B5] px-6 py-3 font-semibold text-[#08131E] transition hover:bg-[#65E8CA] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isSavingReport ? "Saving report..." : "Save & Share Report"}
+                </button>
+              )}
+
+              {shareUrl && (
+                <div className="mt-5 space-y-3">
+                  <p className="text-sm font-medium text-[#43D6B5]">
+                    Your report link is ready!
+                  </p>
+
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <input
+                      readOnly
+                      value={shareUrl}
+                      className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#08131E] px-4 py-3 text-sm text-white"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={handleCopyLink}
+                      className="rounded-lg bg-[#43D6B5] px-5 py-3 font-semibold text-[#08131E]"
+                    >
+                      {copied ? "Copied!" : "Copy link"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {reportError && (
+                <p role="alert" className="mt-4 text-sm text-red-400">
+                  {reportError}
+                </p>
+              )}
+            </section>
+          </>
         )}
       </div>
     </main>
